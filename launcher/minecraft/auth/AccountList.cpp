@@ -497,6 +497,11 @@ bool AccountList::loadList()
 bool AccountList::loadV3(QJsonObject& root)
 {
     beginResetModel();
+    for (const auto& account : m_accounts) {
+        account->disconnect(this);
+    }
+    m_accounts.clear();
+    m_defaultAccount = nullptr;
     QJsonArray accounts = root.value("accounts").toArray();
     for (QJsonValue accountVal : accounts) {
         QJsonObject accountObj = accountVal.toObject();
@@ -519,6 +524,8 @@ bool AccountList::loadV3(QJsonObject& root)
         }
     }
     endResetModel();
+    emit listChanged();
+    emit defaultAccountChanged();
     return true;
 }
 

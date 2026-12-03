@@ -326,6 +326,7 @@ class Application : public QApplication {
     bool m_loginEly = false;
     QString m_laaLogin;
     bool m_quietLaunch = false;
+    bool m_laaSyncAccounts = false;
     std::unique_ptr<QFile> logFile;
     std::unique_ptr<LogModel> logModel;
 

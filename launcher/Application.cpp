@@ -338,6 +338,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
           { "ely-login", "Open Ely.by sign-in and save the account without opening the main launcher window" },
           { "laa-login", "Sign in without PineconeMC windows and emit JSON events", "ely" },
           { "quiet-launch", "Launch without PineconeMC progress and console windows (use with --launch)" },
+          { "laa-sync-accounts", "Reload accounts after an external LAA Launcher account change" },
           { { "I", "import" }, "Import instance or resource from specified local path or URL", "url" },
           { "show", "Opens the window for the specified instance (by instance ID)", "show" } });
     // Has to be positional for some OS to handle that properly
@@ -366,6 +367,7 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         return;
     }
     m_quietLaunch = parser.isSet("quiet-launch");
+    m_laaSyncAccounts = parser.isSet("laa-sync-accounts");
 
     m_instanceIdToShowWindowOf = parser.value("show");
     m_showMainWindow = parser.isSet("show-window");
@@ -485,6 +487,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_peerInstance = new LocalPeer(this, appID);
         connect(m_peerInstance, &LocalPeer::messageReceived, this, &Application::messageReceived);
         if (m_peerInstance->isClient()) {
+            if (m_laaSyncAccounts) {
+                ApplicationMessage reload;
+                reload.command = "reload-accounts";
+                m_status = m_peerInstance->sendMessage(reload.serialize(), 2000) ? Application::Succeeded : Application::Failed;
+                return;
+            }
             if (!m_laaLogin.isEmpty()) {
                 writeLaaLoginEvent({ { "kind", "error" }, { "message", "pineconeRunning" } });
                 m_status = Application::Failed;
@@ -544,6 +552,12 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
                 ::exit(1);
             }
         }
+    }
+
+    // The account file will be loaded normally when PineconeMC starts later.
+    if (m_laaSyncAccounts) {
+        m_status = Application::Succeeded;
+        return;
     }
 
     // init the logger
@@ -1542,7 +1556,9 @@ void Application::messageReceived(const QByteArray& message)
         }
     }
 
-    if (command == "ely-login") {
+    if (command == "reload-accounts") {
+        m_accounts->loadList();
+    } else if (command == "ely-login") {
         if (auto account = ElyLoginDialog::newAccount(m_mainWindow)) {
             m_accounts->addAccount(account);
             m_accounts->setDefaultAccount(account);
